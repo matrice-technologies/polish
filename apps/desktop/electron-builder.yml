@@ -10,10 +10,12 @@ files:
   - "!resources/*.svg"
   - "!resources/entitlements.mac.plist"
   - package.json
-# The native addon must sit outside the asar to be loadable, and the tray
+# Native addons (uiohook-napi, koffi) must sit outside the asar to be loadable, and the tray
 # icons are read from disk by the OS.
 asarUnpack:
   - "**/node_modules/uiohook-napi/**"
+  - "**/node_modules/koffi/**"
+  - "**/node_modules/@koromix/**"
   - resources/**
 icon: resources/icon.png
 # uiohook-napi is N-API and ships prebuilt binaries for every target here, so
@@ -71,5 +73,22 @@ dmg:
   artifactName: Polish-${version}-${arch}.${ext}
 
 linux:
-  target: AppImage
+  # x64 only, like Windows. The AppImage runs on any distribution and is what
+  # the updater replaces; the .deb installs into Debian and Ubuntu menus.
+  target:
+    - target: AppImage
+      arch: [x64]
+    - target: deb
+      arch: [x64]
+  executableName: polish
+  # Matches package.json desktopName, so desktops tie the window to its menu entry.
+  syncDesktopName: true
   category: Utility
+  synopsis: Rewrite selected text in any app with a keyboard shortcut
+  maintainer: Matrice Technologies <jb@matricetechnologies.com>
+appImage:
+  artifactName: Polish-${version}-x86_64.${ext}
+deb:
+  # electron-builder's default dependencies include libxtst6, which Polish's
+  # copy and paste keystrokes go through.
+  artifactName: Polish-${version}-amd64.${ext}

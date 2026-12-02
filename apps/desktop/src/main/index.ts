@@ -6,6 +6,7 @@ import { getProviderKey } from "./engines"
 import { onCliStatusChange, refreshCliStatus } from "./engines/claude-cli"
 import { trayIcon } from "./icon"
 import { appState, broadcastState, registerIpc } from "./ipc"
+import { openedAtLogin, refreshLaunchAtLogin } from "./login"
 import { openPicker, polishWithShortcut } from "./polish"
 import { watchAccessibility } from "./selection"
 import { applyShortcuts, isPaused, onShortcutsToggled, setPaused } from "./shortcuts"
@@ -53,6 +54,7 @@ async function start() {
   if (process.platform === "darwin") app.dock?.hide()
 
   store.load()
+  refreshLaunchAtLogin(store.state.device.launchAtLogin)
   registerIpc()
 
   store.on("change", (source) => {
@@ -89,7 +91,7 @@ async function start() {
   })
 
   // First run, or launched by hand rather than at login: show the window.
-  if (!app.getLoginItemSettings().wasOpenedAtLogin) showMainWindow()
+  if (!openedAtLogin()) showMainWindow()
 }
 
 /**

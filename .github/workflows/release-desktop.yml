@@ -1,4 +1,4 @@
-# Builds the desktop app for Windows and macOS and publishes it as a GitHub
+# Builds the desktop app for Windows, macOS and Linux and publishes it as a GitHub
 # Release of this repo, which is where installed copies look for updates and
 # where the website's download page links to.
 #
@@ -76,7 +76,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: [windows-latest, macos-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -142,6 +142,15 @@ jobs:
             unset CSC_LINK CSC_KEY_PASSWORD
             CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac --publish always -c.mac.identity=-
           fi
+
+      - name: Package and upload (Linux)
+        if: runner.os == 'Linux'
+        working-directory: apps/desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # AppImage and .deb aren't code-signed: Linux has no Gatekeeper or
+        # SmartScreen to satisfy, and the updater checks the release's sha512.
+        run: npx electron-builder --linux --publish always
 
   publish:
     needs: [prepare, build]

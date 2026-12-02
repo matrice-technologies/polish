@@ -5,7 +5,7 @@ import { aiStatus, PolishError, rewriteText } from "./engines"
 import {
   accessibilityStatus,
   captureSelection,
-  pasteClipboard,
+  pasteText,
   requestAccessibility,
   restoreClipboard,
   type ClipboardSnapshot,
@@ -155,10 +155,8 @@ async function polishAndPaste(prompt: Prompt, text: string, previous: ClipboardS
   try {
     const result = await rewriteText({ instructions: prompt.instructions, text })
     const output = preserveSurroundingWhitespace(text, result)
-    await clipboard.writeText(output)
-
     if (settings.autoPaste) {
-      await pasteClipboard(accelerator)
+      await pasteText(output, accelerator, text)
       if (settings.restoreClipboard) {
         // The target app reads the clipboard asynchronously after the keystroke;
         // swapping it back too soon would paste the old contents instead.
@@ -166,6 +164,7 @@ async function polishAndPaste(prompt: Prompt, text: string, previous: ClipboardS
       }
       setStatus("done", "Done")
     } else {
+      await clipboard.writeText(output)
       setStatus("done", "Copied — paste it wherever you like")
     }
   } catch (error) {

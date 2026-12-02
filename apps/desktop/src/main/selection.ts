@@ -3,17 +3,21 @@ import { randomUUID } from "node:crypto"
 import { parseAccelerator } from "@polish/shared"
 import { uIOhook, UiohookKey } from "uiohook-napi"
 
+import { X_KEYSYM, x11Release, x11TapWithControl, x11WaitForShortcutRelease } from "./x11-keys"
+
 /**
  * Reading the selection out of whatever app has focus, and writing back into
  * it, the only way that works in every app: through the clipboard, by pressing
  * copy and paste on the person's behalf. uiohook-napi posts the key events at
- * the OS level (SendInput, CGEvent, XTest).
+ * the OS level (SendInput, CGEvent); on Linux, where its keyTap does nothing,
+ * x11-keys.ts goes through XTest itself.
  *
  * The clipboard is borrowed, so its contents are snapshotted first and can be
  * put back afterwards.
  */
 
 const isMac = process.platform === "darwin"
+const isLinux = process.platform === "linux"
 /** The platform's copy/paste modifier. */
 const COMMAND = isMac ? UiohookKey.Meta : UiohookKey.Ctrl
 
@@ -70,6 +74,14 @@ const MODIFIER_KEYS: Record<string, number[]> = {
   Super: [UiohookKey.Meta, UiohookKey.MetaRight],
 }
 
+const X_MODIFIER_KEYS: Record<string, number[]> = {
+  CommandOrControl: [X_KEYSYM.ControlL, X_KEYSYM.ControlR],
+  Control: [X_KEYSYM.ControlL, X_KEYSYM.ControlR],
+  Alt: [X_KEYSYM.AltL, X_KEYSYM.AltR],
+  Shift: [X_KEYSYM.ShiftL, X_KEYSYM.ShiftR],
+  Super: [X_KEYSYM.SuperL, X_KEYSYM.SuperR],
+}
+
 /**
  * The shortcut fires while its modifiers are still held, so pressing Ctrl+C
  * right away would really send Ctrl+Shift+C — which opens devtools in a
@@ -77,11 +89,22 @@ const MODIFIER_KEYS: Record<string, number[]> = {
  * concerned; when the person lets go for real, the extra key-up is harmless.
  * Only those: a stray Win/⌘ key-up on its own can open the Start menu.
  */
-function releaseModifiers(accelerator: string | null) {
+async function releaseModifiers(accelerator: string | null) {
   const parsed = accelerator ? parseAccelerator(accelerator) : null
-  for (const modifier of parsed?.modifiers ?? []) {
+  const modifiers = parsed?.modifiers ?? []
+  if (isLinux) {
+    if (accelerator) await x11WaitForShortcutRelease()
+    return x11Release(modifiers.flatMap((modifier) => X_MODIFIER_KEYS[modifier]))
+  }
+  for (const modifier of modifiers) {
     for (const key of MODIFIER_KEYS[modifier]) uIOhook.keyToggle(key, "up")
   }
+}
+
+/** Presses copy or paste in the focused app. */
+function tapCommand(key: "c" | "v" | "x") {
+  if (isLinux) return x11TapWithControl(key)
+  uIOhook.keyTap({ c: UiohookKey.C, v: UiohookKey.V, x: UiohookKey.X }[key], [COMMAND])
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -100,17 +123,22 @@ async function waitFor<T>(read: () => Promise<T | null>, timeoutMs: number): Pro
  * Copies the current selection and returns it, with the clipboard as it was
  * before. A sentinel is written first so "nothing was selected" (the clipboard
  * never changes) can be told apart from "the same text was already copied".
+ *
+ * On Linux the clipboard is emptied instead: Electron mirrors every write to
+ * the PRIMARY selection, and GTK apps drop their selection the moment another
+ * app takes PRIMARY, so there would be nothing left to copy.
  */
 export async function captureSelection(
   accelerator: string | null,
 ): Promise<{ text: string | null; previous: ClipboardSnapshot }> {
   const previous = await snapshotClipboard()
-  const sentinel = `polish:${randomUUID()}`
-  await clipboard.writeText(sentinel)
+  const sentinel = isLinux ? "" : `polish:${randomUUID()}`
+  if (isLinux) clipboard.clear()
+  else await clipboard.writeText(sentinel)
 
-  releaseModifiers(accelerator)
+  await releaseModifiers(accelerator)
   await sleep(30)
-  uIOhook.keyTap(UiohookKey.C, [COMMAND])
+  tapCommand("c")
 
   const text = await waitFor(async () => {
     const current = await clipboard.readText()
@@ -124,11 +152,35 @@ export async function captureSelection(
   return { text, previous }
 }
 
-/** Pastes whatever is on the clipboard into the focused app. */
-export async function pasteClipboard(accelerator: string | null) {
-  releaseModifiers(accelerator)
+/**
+ * Puts `text` on the clipboard and pastes it over the selection, which still
+ * holds `selected`.
+ *
+ * On Linux, writing the clipboard takes PRIMARY too and GTK apps drop their
+ * selection, so the paste would land beside the old text instead of over it.
+ * The selection is cut first (waiting until the cut reaches the clipboard, so
+ * it can't overwrite the new text): the paste then goes where it was.
+ */
+export async function pasteText(text: string, accelerator: string | null, selected: string) {
+  await releaseModifiers(accelerator)
+  if (isLinux) {
+    await sleep(30)
+    tapCommand("x")
+    await waitFor(async () => ((await clipboard.readText()) === selected ? true : null), 500)
+  }
+  await clipboard.writeText(text)
   await sleep(30)
-  uIOhook.keyTap(UiohookKey.V, [COMMAND])
+  tapCommand("v")
+}
+
+/**
+ * Polish presses keys through XTest on Linux, which only an X11 session
+ * honours: under Wayland other apps never see the copy, and global shortcuts
+ * aren't delivered either.
+ */
+export function isWaylandSession(): boolean {
+  if (process.platform !== "linux") return false
+  return process.env.XDG_SESSION_TYPE === "wayland" || Boolean(process.env.WAYLAND_DISPLAY)
 }
 
 /**

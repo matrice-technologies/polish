@@ -192,8 +192,9 @@ To release:
 2. Push a matching tag: `git tag v0.2.0 && git push origin v0.2.0`.
 
 `.github/workflows/release-desktop.yml` then builds Windows (one per-user x64
-installer, which Arm PCs run under emulation) and macOS (Apple Silicon and Intel; DMG to install,
-ZIP for updates) into a draft release, and publishes it once every platform
+installer, which Arm PCs run under emulation), macOS (Apple Silicon and Intel; DMG to install,
+ZIP for updates) and Linux (x64 AppImage, which updates itself, and a .deb)
+into a draft release, and publishes it once every platform
 has uploaded. The download page at `/download` and the landing page pick up
 the new version within five minutes.
 
@@ -242,6 +243,7 @@ see [SECURITY.md](SECURITY.md).
 
 ## Not done yet
 
-- Wayland: global shortcuts and synthetic keystrokes need X11 (or XWayland).
-- Code signing: Windows SmartScreen and macOS Gatekeeper warn until the
-  release workflow is given a certificate (see Releasing).
+- Wayland: global shortcuts and synthetic keystrokes need an X11 session; the
+  app says so in its sidebar when it runs under Wayland.
+- Code signing on Windows: SmartScreen warns until the release workflow is
+  given a certificate (see Releasing). macOS builds are signed and notarized.

@@ -138,6 +138,14 @@ function AppSidebar({
             onClick={() => polish.requestAccessibility()}
           />
         ) : null}
+        {state.wayland ? (
+          <StatusRow
+            tone="warn"
+            label="Wayland"
+            detail="Needs X11"
+            onClick={() => polish.openExternal(`${state.defaultWebUrl}/download#linux`)}
+          />
+        ) : null}
         <label className="flex h-8 cursor-pointer items-center justify-between gap-2 rounded-md px-2 text-xs/relaxed text-sidebar-foreground hover:bg-sidebar-accent">
           <span>{state.shortcutsPaused ? "Shortcuts paused" : "Shortcuts on"}</span>
           <Switch size="sm" checked={!state.shortcutsPaused} onCheckedChange={(on) => polish.setPaused(!on)} />

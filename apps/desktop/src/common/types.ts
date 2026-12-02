@@ -40,6 +40,8 @@ export interface AppState {
   account: AccountStatus
   /** macOS only: synthetic copy/paste needs the Accessibility permission. */
   accessibility: "granted" | "missing" | "not-needed"
+  /** Linux only: under Wayland, global shortcuts and synthetic copy/paste don't reach other apps. */
+  wayland: boolean
   update: UpdateStatus
 }
 

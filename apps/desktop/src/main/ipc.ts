@@ -16,7 +16,8 @@ import { accountStatus, cancelLink, signOut, startLink, sync } from "./account"
 import { aiStatus, listModels, PolishError, rewriteText, setProviderKey } from "./engines"
 import { cancelCliLogin, refreshCliStatus, startCliLogin } from "./engines/claude-cli"
 import { cancelPicker, choosePickerPrompt, tryPrompt } from "./polish"
-import { accessibilityStatus, requestAccessibility } from "./selection"
+import { accessibilityStatus, isWaylandSession, requestAccessibility } from "./selection"
+import { setLaunchAtLogin } from "./login"
 import { isPaused, setPaused, setRecording, shortcutErrors } from "./shortcuts"
 import { DEFAULT_WEB_URL, store, webUrl } from "./store"
 import { checkForUpdates, installUpdate, updateStatus } from "./updater"
@@ -37,6 +38,7 @@ export function appState(): AppState {
     shortcutsPaused: isPaused(),
     account: accountStatus(),
     accessibility: accessibilityStatus(),
+    wayland: isWaylandSession(),
     update: updateStatus(),
   }
 }
@@ -113,7 +115,7 @@ export function registerIpc() {
       patch = { ...patch, customServer: /^https?:\/\/\S+$/.test(server) ? server : null }
     }
     const device = { ...store.state.device, ...patch }
-    if (patch.launchAtLogin !== undefined) app.setLoginItemSettings({ openAtLogin: patch.launchAtLogin })
+    if (patch.launchAtLogin !== undefined) setLaunchAtLogin(patch.launchAtLogin)
     store.update("sync", { device })
   })
 
