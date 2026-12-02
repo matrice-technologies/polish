@@ -4,7 +4,7 @@ import Link from "next/link"
 import { Download } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { useOs, type DownloadLinks } from "@/components/download-buttons"
+import { useRecommendedDownload, type DownloadLinks } from "@/components/download-buttons"
 
 /**
  * The way from the account to the app it exists for: a direct download for the
@@ -13,14 +13,7 @@ import { useOs, type DownloadLinks } from "@/components/download-buttons"
  * collapses to icons.
  */
 export function DesktopDownloadCard({ links }: { links: DownloadLinks | null }) {
-  const os = useOs()
-
-  const direct =
-    os === "mac" && links?.macArm64
-      ? { href: links.macArm64, label: "Download for Mac" }
-      : os === "windows" && links?.windows
-        ? { href: links.windows, label: "Download for Windows" }
-        : null
+  const direct = useRecommendedDownload(links)
 
   return (
     <div className="bg-background ring-foreground/10 rounded-lg p-3 ring-1 group-data-[collapsible=icon]:hidden">

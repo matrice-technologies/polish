@@ -12,24 +12,74 @@ export interface DownloadLinks {
   windows: string | null
   macArm64: string | null
   macX64: string | null
+  linuxAppImage: string | null
+  linuxDeb: string | null
 }
 
-export type Os = "windows" | "mac" | "other"
+export type Os = "windows" | "mac" | "linux" | "other"
 
-function detect(): Os {
+/** Phones, tablets and Chromebooks are "other": there is nothing to install there. */
+function detectOs(): Os {
   const ua = navigator.userAgent
+  if (/Android|CrOS|iPhone|iPad|iPod/.test(ua)) return "other"
   if (/Windows/.test(ua)) return "windows"
-  if (/Mac OS X|Macintosh/.test(ua) && !/iPhone|iPad/.test(ua)) return "mac"
+  // iPadOS asks for desktop pages as a Mac; only it has a touch screen.
+  if (/Macintosh|Mac OS X/.test(ua)) return navigator.maxTouchPoints > 1 ? "other" : "mac"
+  if (/Linux|X11/.test(ua)) return "linux"
   return "other"
 }
 
+type Visitor = { os: Os; intelMac: boolean }
+
+const SERVER_VISITOR: Visitor = { os: "other", intelMac: false }
+let visitor: Visitor | null = null
+const listeners = new Set<() => void>()
+
+type UaData = { getHighEntropyValues(hints: string[]): Promise<{ architecture?: string }> }
+
+/**
+ * Detected once per page. Browsers don't say which chip a Mac has, except
+ * Chromium's client hints, asked for here; everywhere else a Mac gets the
+ * Apple Silicon build, which every Mac sold since 2023 runs.
+ */
+function getVisitor(): Visitor {
+  if (visitor) return visitor
+  visitor = { os: detectOs(), intelMac: false }
+  const uaData = (navigator as Navigator & { userAgentData?: UaData }).userAgentData
+  if (visitor.os === "mac" && uaData) {
+    void uaData
+      .getHighEntropyValues(["architecture"])
+      .then(({ architecture }) => {
+        if (architecture !== "x86") return
+        visitor = { os: "mac", intelMac: true }
+        for (const listener of listeners) listener()
+      })
+      .catch(() => {})
+  }
+  return visitor
+}
+
 /** The visitor's OS; the server renders the neutral version and hydration picks. */
-export function useOs(): Os {
+export function useVisitor(): Visitor {
   return useSyncExternalStore(
-    () => () => {},
-    detect,
-    () => "other",
+    (listener) => {
+      listeners.add(listener)
+      return () => void listeners.delete(listener)
+    },
+    getVisitor,
+    () => SERVER_VISITOR,
   )
+}
+
+/** The one file to offer this visitor first, or null to send them to /download. */
+export function useRecommendedDownload(links: DownloadLinks | null): { href: string; label: string } | null {
+  const { os, intelMac } = useVisitor()
+  if (!links) return null
+  if (os === "windows" && links.windows) return { href: links.windows, label: "Download for Windows" }
+  if (os === "mac" && intelMac && links.macX64) return { href: links.macX64, label: "Download for Mac (Intel)" }
+  if (os === "mac" && links.macArm64) return { href: links.macArm64, label: "Download for Mac" }
+  if (os === "linux" && links.linuxAppImage) return { href: links.linuxAppImage, label: "Download for Linux" }
+  return null
 }
 
 const bigButton =
@@ -37,9 +87,8 @@ const bigButton =
 
 /**
  * Discord-style calls to action: a white "Download for <your OS>" and a blue
- * "View on GitHub", with every other platform as a quiet link beneath. On a
- * Mac, Apple Silicon is the default: browsers don't reliably say which chip
- * they run on, and it is what every Mac sold since 2023 has.
+ * "View on GitHub", with every other platform as a quiet link beneath. A
+ * visitor on a phone, or anything unrecognised, gets the download page.
  */
 export function DownloadButtons({
   links,
@@ -50,20 +99,15 @@ export function DownloadButtons({
   className?: string
   align?: "center" | "start"
 }) {
-  const os = useOs()
-
-  const primary =
-    os === "mac" && links?.macArm64
-      ? { href: links.macArm64, label: "Download for Mac" }
-      : links?.windows
-        ? { href: links.windows, label: "Download for Windows" }
-        : null
+  const primary = useRecommendedDownload(links)
 
   const others = links
     ? ([
         links.windows && { href: links.windows, label: "Windows" },
         links.macArm64 && { href: links.macArm64, label: "macOS (Apple Silicon)" },
         links.macX64 && { href: links.macX64, label: "macOS (Intel)" },
+        links.linuxAppImage && { href: links.linuxAppImage, label: "Linux (AppImage)" },
+        links.linuxDeb && { href: links.linuxDeb, label: "Linux (.deb)" },
       ].filter(Boolean) as { href: string; label: string }[])
     : []
 

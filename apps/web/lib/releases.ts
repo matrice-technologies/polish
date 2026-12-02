@@ -17,6 +17,8 @@ export interface DesktopRelease {
   windows: string | null
   macArm64: string | null
   macX64: string | null
+  linuxAppImage: string | null
+  linuxDeb: string | null
 }
 
 interface GitHubRelease {
@@ -40,6 +42,8 @@ export async function latestRelease(): Promise<DesktopRelease | null> {
       windows: asset(/^Polish-Setup-.*\.exe$/),
       macArm64: asset(/^Polish-.*-arm64\.dmg$/),
       macX64: asset(/^Polish-.*-x64\.dmg$/),
+      linuxAppImage: asset(/^Polish-.*\.AppImage$/),
+      linuxDeb: asset(/^Polish-.*\.deb$/),
     }
   } catch {
     return null

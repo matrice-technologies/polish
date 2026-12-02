@@ -68,12 +68,24 @@ const QUESTIONS: { q: string; a: React.ReactNode }[] = [
     ),
   },
   {
-    q: "macOS won't open it. What do I do?",
+    q: "What does Polish need on a Mac?",
     a: (
       <>
-        Open <strong className="text-white">System Settings → Privacy &amp; Security</strong> and click{" "}
-        <strong className="text-white">Open Anyway</strong> next to Polish. Then allow it under{" "}
-        <strong className="text-white">Accessibility</strong>, which is what lets it press copy and paste for you.
+        The Accessibility permission: it&rsquo;s what lets Polish press copy and paste for you. Polish asks the first
+        time; you can also allow it under{" "}
+        <strong className="text-white">System Settings → Privacy &amp; Security → Accessibility</strong>. The app is
+        signed and notarized by Apple, so it opens like any other.
+      </>
+    ),
+  },
+  {
+    q: "Does it work on Linux?",
+    a: (
+      <>
+        Yes, on X11. Download the AppImage, make it executable (
+        <code className="text-white">chmod +x Polish-*.AppImage</code>) and open it; it updates itself. On Debian or
+        Ubuntu you can install the .deb instead. Under Wayland, Linux doesn&rsquo;t let apps press keys in other apps
+        or listen for global shortcuts, so choose an Xorg session on the login screen.
       </>
     ),
   },
